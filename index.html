@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Tic Tac</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        :root {
+            --scale: 1.5;
+            --eject-x: 130px;
+            --eject-y: 240px;
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                --scale: 1.1;
+                --eject-x: 80px;
+                --eject-y: 150px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            :root {
+                --scale: 0.9;
+                --eject-x: 60px;
+                --eject-y: 120px;
+            }
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #f0f8ff;
+            overflow: hidden;
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            touch-action: manipulation;
+        }
+
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #box-wrapper {
+            position: relative;
+            width: 90px;
+            height: 140px;
+            transform-origin: bottom center;
+            z-index: 10;
+            transform: scale(var(--scale));
+        }
+
+        #cap-base {
+            position: absolute;
+            top: -10px; left: 0; width: 90px; height: 14px;
+            background: #ffffff; border-radius: 8px 8px 2px 2px;
+            z-index: 11; box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        #cap-lid {
+            position: absolute;
+            top: -16px; right: 6px; width: 34px; height: 8px;
+            background: #ffffff; border-radius: 5px 5px 0 0;
+            z-index: 12; transform-origin: left center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        #box {
+            position: absolute; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.25);
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 6px 6px 15px 15px;
+            z-index: 2; overflow: hidden;
+            backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px);
+        }
+
+        #pills-pile { position: absolute; bottom: 0; left: 0; width: 100%; height: 60%; z-index: 1; }
+
+        .pill-static {
+            position: absolute; width: 22px; height: 12px;
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            border-radius: 10px; box-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        #label {
+            position: absolute; top: 0; left: 0; width: 100%; height: 55%;
+            background: #008741; clip-path: polygon(0 0, 100% 0, 100% 85%, 50% 100%, 0 85%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 3; pointer-events: none;
+        }
+
+        #logo-text { color: white; font-size: 22px; font-weight: 900; line-height: 0.9; text-align: center; text-shadow: 1px 1px 0px #000; }
+        #flavor-text { color: white; font-size: 10px; text-transform: lowercase; font-weight: bold; margin-top: 5px; }
+
+        #tictac {
+            position: absolute; 
+            top: 50%; left: 50%; 
+            margin-top: -60px; margin-left: 0px; 
+            width: 36px; height: 22px;
+            background: white; border-radius: 15px; display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15); 
+            z-index: 100; 
+        }
+
+        #meow-text {
+            position: absolute; top: -45px; left: 50%;
+            transform: translateX(-50%) scale(0);
+            background: white; padding: 6px 12px; border-radius: 10px;
+            font-size: 14px; color: #008741; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 1px solid #eee;
+            pointer-events: none; white-space: nowrap;
+            z-index: 101;
+        }
+
+        #play-again {
+            position: absolute;
+            bottom: 15%;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            padding: 12px 24px;
+            background: #008741;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 200;
+            display: none;
+            transition: background 0.2s;
+        }
+
+        #play-again:hover {
+            background: #00a34e;
+        }
+
+        svg { width: 100%; height: 100%; overflow: visible; }
+        .cat-feature { opacity: 0; }
+        #tail { transform-origin: 2px 9px; }
+        #ear-l { transform-origin: 5px 2px; }
+        #ear-r { transform-origin: 25px 2px; }
+
+        #hint {
+            position: absolute; bottom: 10%; width: 100%; text-align: center;
+            color: #008741; font-weight: bold; font-size: 14px; pointer-events: none;
+            z-index: 20;
+        }
+
+        .kaboom-particle {
+            position: fixed;
+            pointer-events: none;
+            font-size: 40px;
+            z-index: 300;
+        }
+    </style>
+</head>
+<body>
+
+<div id="hint">Tap to shake</div>
+
+<button id="play-again">Play Again?</button>
+
+<div id="container">
+    <div id="box-wrapper">
+        <div id="cap-base"></div>
+        <div id="cap-lid"></div>
+        <div id="box">
+            <div id="label">
+                <div id="logo-text">tic<br>tac</div>
+                <div id="flavor-text">fresh mint</div>
+            </div>
+            <div id="pills-pile"></div>
+        </div>
+    </div>
+
+    <div id="tictac">
+        <div id="meow-text">GAME OVER. You are cooked.</div>
+        <svg viewBox="0 0 30 18">
+            <path id="tail" class="cat-feature" d="M2,9 Q-5,9 -5,4" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+            <path id="ear-l" class="cat-feature" d="M5,2 L2,-5 L8,0 Z" fill="white" stroke="#eee" stroke-width="0.5"/>
+            <path id="ear-r" class="cat-feature" d="M25,2 L28,-5 L22,0 Z" fill="white" stroke="#eee" stroke-width="0.5"/>
+            <ellipse id="eye-l" class="cat-feature" cx="10" cy="8" rx="1.5" ry="0.1" fill="#333"/>
+            <ellipse id="eye-r" class="cat-feature" cx="20" cy="8" rx="1.5" ry="0.1" fill="#333"/>
+            <path id="mouth-l" class="cat-feature" d="M13,12 Q14,12 15,12" stroke="#333" stroke-width="0.6" fill="none"/>
+            <path id="mouth-r" class="cat-feature" d="M15,12 Q16,12 17,12" stroke="#333" stroke-width="0.6" fill="none"/>
+            <circle id="yawn-hole" class="cat-feature" cx="15" cy="12" r="0" fill="#ff9999" />
+        </svg>
+    </div>
+</div>
+
+<script>
+    const container = document.getElementById('container');
+    const boxWrapper = document.getElementById('box-wrapper');
+    const capLid = document.getElementById('cap-lid');
+    const tictac = document.getElementById('tictac');
+    const meowText = document.getElementById('meow-text');
+    const pile = document.getElementById('pills-pile');
+    const playBtn = document.getElementById('play-again');
+    const hint = document.getElementById('hint');
+
+    // Setup initial pills
+    for (let i = 0; i < 18; i++) {
+        const p = document.createElement('div');
+        p.className = 'pill-static';
+        p.style.left = Math.random() * 60 + 5 + 'px';
+        p.style.bottom = Math.random() * 60 + 5 + 'px';
+        p.style.transform = `rotate(${Math.random() * 360}deg)`;
+        pile.appendChild(p);
+    }
+
+    let animating = false;
+
+    // Explosion function
+    function triggerExplosion() {
+        const particleCount = 20;
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2;
+
+        for (let i = 0; i < particleCount; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'kaboom-particle';
+            particle.innerHTML = '💥';
+            particle.style.left = centerX + 'px';
+            particle.style.top = centerY + 'px';
+            document.body.appendChild(particle);
+
+            const angle = Math.random() * Math.PI * 2;
+            const velocity = 200 + Math.random() * 300;
+            const tx = Math.cos(angle) * velocity;
+            const ty = Math.sin(angle) * velocity;
+
+            gsap.to(particle, {
+                x: tx,
+                y: ty,
+                rotation: Math.random() * 720,
+                scale: 2,
+                opacity: 0,
+                duration: 1,
+                ease: "power2.out",
+                onComplete: () => particle.remove()
+            });
+        }
+    }
+
+    function resetGame() {
+        gsap.to(playBtn, { scale: 0, opacity: 0, duration: 0.3, onComplete: () => {
+            playBtn.style.display = "none";
+        }});
+        
+        gsap.to(tictac, { opacity: 0, duration: 0.3, onComplete: () => {
+            tictac.style.display = "none";
+            animating = false;
+            hint.style.opacity = "1";
+            gsap.set(boxWrapper, { x: 0, rotation: 0 });
+        }});
+    }
+
+    playBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetGame();
+    });
+
+    container.addEventListener('click', () => {
+        if (animating) return;
+        animating = true;
+        hint.style.opacity = "0";
+
+        const style = getComputedStyle(document.documentElement);
+        const ejectX = parseFloat(style.getPropertyValue('--eject-x'));
+        const ejectY = parseFloat(style.getPropertyValue('--eject-y'));
+
+        // Reset positions
+        gsap.set([tictac, ".cat-feature", capLid, meowText], { clearProps: "all" });
+        gsap.set(tictac, { x: 0, y: 0, opacity: 1, scale: style.getPropertyValue('--scale') }); 
+        gsap.set(boxWrapper, { rotation: 0, x: 0 }); 
+        
+        const tl = gsap.timeline();
+
+        // 1. Shake and Landing
+        tl.to(boxWrapper, { rotation: -12, duration: 0.15 })
+          .to(boxWrapper, { rotation: 110, duration: 0.5, ease: "back.in(1.2)" })
+          .to(capLid, { rotation: -140, duration: 0.2 }, "-=0.2") 
+          .set(tictac, { display: "block" })
+          .to(tictac, { x: ejectX, y: ejectY, rotation: 360, duration: 0.8, ease: "bounce.out" });
+
+        tl.to(capLid, { rotation: 0, duration: 0.15 }, "-=0.8")
+          .to(boxWrapper, { rotation: 0, duration: 0.6, ease: "elastic.out(1, 0.5)" }, "-=0.7");
+
+        // 2. Wake up
+        tl.to(".cat-feature", { opacity: 1, duration: 0.4 })
+          .to(["#eye-l", "#eye-r"], { ry: 1.5, duration: 1, ease: "power1.inOut" })
+          .to(["#ear-l", "#ear-r"], { rotation: 15, duration: 0.1, repeat: 5, yoyo: true })
+          .to("#yawn-hole", { r: 2.5, duration: 0.6 })
+          .to("#yawn-hole", { r: 0, duration: 0.4 })
+          .to("#mouth-l", { attr: { d: "M13,11 Q14,13 15,11" }, duration: 0.4 })
+          .to("#mouth-r", { attr: { d: "M15,11 Q16,13 17,11" }, duration: 0.4 }, "<");
+
+        // 3. Travel across screen
+        tl.to(tictac, { 
+            x: "-=60", 
+            duration: 2, 
+            ease: "power1.inOut",
+            onStart: () => {
+                gsap.to("#tail", { rotation: 25, duration: 0.2, repeat: -1, yoyo: true });
+            }
+        });
+
+        // 4. Pop text and Fade it
+        tl.to(meowText, { scale: 1, duration: 0.4, ease: "back.out(2)" })
+          .to(meowText, { y: "-=20", opacity: 0, duration: 0.8, delay: 1.5 });
+
+        // 5. Intense Box Shake and KABOOM
+        tl.to(boxWrapper, { 
+            x: "random(-8, 8)", 
+            repeat: 12, 
+            yoyo: true, 
+            duration: 0.05, 
+            ease: "none" 
+        })
+        .call(triggerExplosion)
+        .to(boxWrapper, { x: 0, duration: 0.1 });
+
+        // 6. Show Play Again Button
+        tl.set(playBtn, { display: "block" })
+          .to(playBtn, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.7)" });
+    });
+</script>
+
+</body>
+</html>
